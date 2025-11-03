@@ -1,0 +1,546 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fish Species Classifier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .hidden { display: none; }
+        .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-cyan-100 font-sans">
+    <div class="max-w-7xl mx-auto p-4 md:p-8">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <div class="flex items-center justify-center mb-3">
+                <i class="fas fa-fish-fins text-4xl text-blue-600 mr-4 transform -scale-x-100"></i>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Fish Species Classifier</h1>
+            </div>
+            <p class="text-lg text-gray-600">AI-Powered Fish Identification with EfficientNet-B0</p>
+        </header>
+
+        <main class="space-y-8">
+            <!-- Top Section: Upload and Visual Analysis -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Left Column: Upload -->
+                <div class="bg-white rounded-2xl shadow-lg p-6 h-fit">
+                    <h2 class="text-2xl font-semibold mb-4 flex items-center text-gray-700">
+                        <i class="fas fa-upload text-blue-500 mr-3"></i>
+                        1. Upload Fish Image
+                    </h2>
+                    <div id="upload-area" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-blue-400 transition-colors cursor-pointer">
+                        <div class="flex flex-col items-center text-gray-500">
+                            <i class="fas fa-camera text-4xl text-gray-400 mb-3"></i>
+                            <p class="text-base font-semibold mb-1">Click to upload fish image</p>
+                            <p class="text-sm text-gray-400 mb-3">Include a credit card or coin for size estimation</p>
+                            <div class="flex items-center justify-center gap-3 mb-4 text-xs text-gray-500">
+                                <div class="flex items-center"><i class="fas fa-credit-card mr-1"></i> Credit Card</div>
+                                <div class="flex items-center"><i class="fas fa-coins mr-1"></i> US Quarter</div>
+                                <div class="flex items-center"><i class="fas fa-coins mr-1"></i> US Penny</div>
+                            </div>
+                            <input type="file" id="image-input" accept="image/*" class="hidden">
+                            <button id="upload-btn" class="mt-4 bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                                Choose Image
+                            </button>
+                        </div>
+                    </div>
+                    <div id="image-display" class="hidden mt-4 space-y-4">
+                         <div id="image-preview-wrapper" class="relative">
+                            <img id="preview-image" class="w-full rounded-xl shadow-md max-h-96 object-cover">
+                            <button id="reset-btn" class="absolute top-3 right-3 bg-red-600 text-white w-8 h-8 rounded-full hover:bg-red-700 transition-colors flex items-center justify-center">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <button id="analyze-btn" class="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold transition-colors flex items-center justify-center text-lg">
+                            <i class="fas fa-microscope mr-2"></i>
+                            Analyze Image
+                        </button>
+                         <div id="loading-state" class="hidden text-center p-6">
+                            <div class="flex items-center justify-center mb-3">
+                                <div class="loading-spinner mr-3"></div>
+                                <span class="text-lg font-medium text-gray-700">Analyzing Image...</span>
+                            </div>
+                            <p id="loading-status-text" class="text-sm text-gray-500">The AI models are working their magic. Please wait.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Visual Analysis -->
+                <div id="visual-analysis-section" class="bg-white rounded-2xl shadow-lg p-6 hidden">
+                    <h2 class="text-2xl font-semibold mb-4 flex items-center text-gray-700">
+                        <i class="fas fa-eye text-purple-500 mr-3"></i>
+                        2. Visual Analysis
+                    </h2>
+                    <div class="flex items-center justify-between mb-3">
+                         <h3 class="font-semibold text-gray-700 flex items-center">
+                            <i class="fas fa-search mr-2"></i>
+                            Detection + Segmentation
+                         </h3>
+                         <div id="display-toggle-buttons" class="flex items-center space-x-1 bg-gray-200 rounded-lg p-1 text-sm font-medium">
+                            <button data-mode="both" class="toggle-btn bg-white shadow-sm rounded-md px-4 py-1">Both</button>
+                            <button data-mode="boxes" class="toggle-btn px-4 py-1 text-gray-600">Boxes</button>
+                            <button data-mode="masks" class="toggle-btn px-4 py-1 text-gray-600">Masks</button>
+                        </div>
+                    </div>
+                    <canvas id="analysis-canvas" class="w-full rounded-lg shadow-sm border border-gray-200 bg-gray-50"></canvas>
+                    <p id="detection-info-text" class="text-sm text-gray-500 mt-2 text-center"></p>
+                </div>
+                <div id="visual-analysis-placeholder" class="bg-white rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center text-gray-400">
+                    <i class="fas fa-eye-slash text-5xl mb-4"></i>
+                    <p class="text-lg text-center">Visual analysis will appear here after processing</p>
+                </div>
+            </div>
+
+            <!-- Bottom Section: Results -->
+            <div id="results-section" class="hidden bg-white rounded-2xl shadow-lg p-6">
+                <h2 class="text-2xl font-semibold mb-4 flex items-center text-gray-700">
+                    <i class="fas fa-clipboard-list text-green-500 mr-3"></i>
+                    3. Classification Results
+                </h2>
+                <div id="results-display" class="space-y-4"></div>
+                
+                <!-- Confirm Button -->
+                <div id="confirm-section" class="mt-8 pt-6 border-t border-gray-200 flex justify-end">
+                    <button id="confirm-btn" class="py-3 px-8 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors flex items-center justify-center text-lg">
+                        <i class="fas fa-check-circle mr-3"></i>
+                        Confirm & Save Results
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+<script>
+    // --- SCRIPT ---
+    const FISH_COLORS = ['#EF4444', '#3B82F6', '#EAB308', '#22C55E', '#D946EF', '#6366F1', '#14B8A6'];
+    
+    let currentResults = null;
+    let currentClassificationId = null;
+    let originalImageFile = null;
+    let originalImageURL = null;
+    let canvasDisplayMode = 'both'; // 'boxes', 'masks', 'both'
+
+    // Element references
+    const uploadArea = document.getElementById('upload-area');
+    const imageInput = document.getElementById('image-input');
+    const uploadBtn = document.getElementById('upload-btn');
+    const imageDisplay = document.getElementById('image-display');
+    const previewImage = document.getElementById('preview-image');
+    const resetBtn = document.getElementById('reset-btn');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const loadingState = document.getElementById('loading-state');
+    
+    const resultsSection = document.getElementById('results-section');
+    const resultsDisplay = document.getElementById('results-display');
+    
+    const visualAnalysisSection = document.getElementById('visual-analysis-section');
+    const visualAnalysisPlaceholder = document.getElementById('visual-analysis-placeholder');
+    const analysisCanvas = document.getElementById('analysis-canvas');
+    const detectionInfoText = document.getElementById('detection-info-text');
+    const displayToggleButtons = document.getElementById('display-toggle-buttons');
+
+    const confirmBtn = document.getElementById('confirm-btn');
+
+    document.addEventListener('DOMContentLoaded', initializeEventListeners);
+
+    function initializeEventListeners() {
+        uploadArea.addEventListener('click', () => imageInput.click());
+        uploadBtn.addEventListener('click', (e) => { e.stopPropagation(); imageInput.click(); });
+        imageInput.addEventListener('change', handleImageUpload);
+        resetBtn.addEventListener('click', resetUI);
+        analyzeBtn.addEventListener('click', analyzeImage);
+        confirmBtn.addEventListener('click', confirmAndSaveAllResults);
+        
+        document.addEventListener('click', (e) => {
+            const editBtn = e.target.closest('.edit-btn');
+            if (editBtn) { e.preventDefault(); startEditFish(parseInt(editBtn.dataset.fishIndex)); }
+            const saveBtn = e.target.closest('.save-btn');
+            if (saveBtn) { e.preventDefault(); saveEditFish(parseInt(saveBtn.dataset.fishIndex)); }
+            const cancelBtn = e.target.closest('.cancel-btn');
+            if (cancelBtn) { e.preventDefault(); cancelEditFish(parseInt(cancelBtn.dataset.fishIndex)); }
+            const predictionItem = e.target.closest('.prediction-item');
+            if(predictionItem){ e.preventDefault(); selectAlternatePrediction(parseInt(predictionItem.dataset.fishIndex), parseInt(predictionItem.dataset.predIndex)); }
+        });
+
+        displayToggleButtons.addEventListener('click', (e) => {
+            const button = e.target.closest('.toggle-btn');
+            if (button) {
+                canvasDisplayMode = button.dataset.mode;
+                document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('bg-white', 'shadow-sm', 'text-gray-800'));
+                button.classList.add('bg-white', 'shadow-sm', 'text-gray-800');
+                button.classList.remove('text-gray-600');
+                if (currentResults) drawVisualAnalysis();
+            }
+        });
+    }
+
+    // --- API & UI LOGIC ---
+
+    async function handleImageUpload(event) {
+        const file = event.target.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        
+        resetUI();
+        originalImageFile = file;
+        originalImageURL = URL.createObjectURL(file);
+        previewImage.src = originalImageURL;
+        uploadArea.classList.add('hidden');
+        imageDisplay.classList.remove('hidden');
+
+        const formData = new FormData();
+        formData.append('image', file);
+        
+        try {
+            const response = await fetch('/upload_image/', { method: 'POST', body: formData });
+            const result = await response.json();
+            
+            if (result.success) {
+                currentClassificationId = result.classification_id;
+            } else {
+                alert('Upload failed: ' + result.message);
+                resetUI();
+            }
+        } catch (error) {
+            alert('An error occurred during upload. Please check the server connection.');
+            resetUI();
+        }
+    }
+
+    async function analyzeImage() {
+        if (!currentClassificationId) {
+            alert("Please upload an image successfully before analyzing.");
+            return;
+        }
+
+        analyzeBtn.classList.add('hidden');
+        loadingState.classList.remove('hidden');
+
+        try {
+            const response = await fetch('/analyze_image/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ classification_id: currentClassificationId })
+            });
+            const result = await response.json();
+
+            loadingState.classList.add('hidden');
+
+            if (result.success) {
+                currentResults = result;
+                displayAllResults();
+            } else {
+                alert('Analysis failed: ' + (result.message || 'Unknown error.'));
+                analyzeBtn.classList.remove('hidden');
+            }
+        } catch (error) {
+            alert('A critical error occurred during analysis. The server might be down.');
+            loadingState.classList.add('hidden');
+            analyzeBtn.classList.remove('hidden');
+        }
+    }
+    
+    function resetUI() {
+        if(originalImageURL) URL.revokeObjectURL(originalImageURL);
+        currentResults = currentClassificationId = originalImageFile = originalImageURL = null;
+        uploadArea.classList.remove('hidden');
+        imageDisplay.classList.add('hidden');
+        analyzeBtn.classList.remove('hidden');
+        loadingState.classList.add('hidden');
+
+        visualAnalysisSection.classList.add('hidden');
+        visualAnalysisPlaceholder.classList.remove('hidden');
+        resultsSection.classList.add('hidden');
+        resultsDisplay.innerHTML = '';
+        imageInput.value = '';
+    }
+
+    function displayAllResults() {
+        if (currentResults && currentResults.total_fish > 0) {
+            currentResults.all_fish_results.forEach(fish => {
+                if (!fish.mockWeight) {
+                    fish.mockWeight = (Math.random() * (1.8 - 0.3) + 0.3).toFixed(2);
+                }
+            });
+
+            visualAnalysisPlaceholder.classList.add('hidden');
+            visualAnalysisSection.classList.remove('hidden');
+            resultsSection.classList.remove('hidden');
+            document.getElementById('confirm-section').classList.remove('hidden');
+            
+            populateFishResultCards();
+            drawVisualAnalysis();
+        } else {
+            resultsSection.classList.remove('hidden');
+            resultsDisplay.innerHTML = `<div class="text-center text-gray-600 p-8 border rounded-lg bg-gray-50">
+                <i class="fas fa-search text-3xl mb-3 text-gray-400"></i><p>No fish were detected in the uploaded image.</p></div>`;
+            document.getElementById('confirm-section').classList.add('hidden');
+        }
+    }
+    
+    // --- UI POPULATION ---
+    
+    function populateFishResultCards() {
+        resultsDisplay.innerHTML = currentResults.all_fish_results.map((fishResult, index) => {
+            const card = document.createElement('div');
+            card.className = "border border-gray-200 rounded-lg p-4";
+            card.setAttribute('data-fish-index', index);
+            card.innerHTML = createFishCardHTML(fishResult, index);
+            return card.outerHTML;
+        }).join('');
+    }
+
+    function createFishCardHTML(fishResult, index) {
+        const confidence = fishResult.classification_confidence;
+        let confColorClass = 'text-red-600';
+        if (confidence > 0.9) { confColorClass = 'text-green-600'; }
+        else if (confidence > 0.6) { confColorClass = 'text-yellow-600'; }
+
+        const topPredictionsHTML = fishResult.top3_predictions.map((pred, predIndex) => `
+            <li class="prediction-item flex justify-between text-xs p-1.5 rounded hover:bg-gray-100 cursor-pointer" data-fish-index="${index}" data-pred-index="${predIndex}">
+                <span class="text-gray-700">${predIndex + 1}. ${pred.class}</span><span class="font-medium text-gray-500">${(pred.confidence * 100).toFixed(1)}%</span>
+            </li>`).join('') || `<li class="text-xs text-gray-500">No other predictions.</li>`;
+
+        return `<div class="classification-display">
+                <div class="flex items-start justify-between mb-2">
+                    <div class="flex items-center gap-3">
+                        <span class="w-3 h-3 rounded-full" style="background-color: ${FISH_COLORS[index % FISH_COLORS.length]}"></span>
+                        <h3 class="font-bold text-gray-700">Fish ${index + 1}<span class="text-xs font-normal text-gray-500 ml-1">(Detection: ${(fishResult.detection_confidence * 100).toFixed(1)}%)</span></h3>
+                    </div>
+                    <button class="edit-btn text-xs bg-blue-500 text-white font-semibold px-3 py-1 rounded-md hover:bg-blue-600" data-fish-index="${index}">Edit</button>
+                </div>
+                <p class="text-xl font-bold text-gray-800 ml-6">${fishResult.predicted_class}</p>
+                <div class="ml-6 mt-4 grid grid-cols-2 md:grid-cols-3 gap-6">
+                    <div>
+                        <p class="text-xs font-semibold text-gray-500 mb-1">Confidence</p>
+                        <p class="text-lg font-bold ${confColorClass}">${(confidence * 100).toFixed(1)}%</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-gray-500 mb-1">Size Estimation</p>
+                        <p class="text-lg font-bold text-gray-800 flex items-center">
+                            ${fishResult.size_estimation ? 
+                              `<i class="fas fa-ruler text-gray-400 mr-2"></i>${fishResult.size_estimation.length_cm} cm` :
+                              '<span class="text-sm text-gray-500">No reference object</span>'}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-gray-500 mb-1">Est. Weight</p>
+                        <p class="text-lg font-bold text-gray-800 flex items-center"><i class="fas fa-weight-hanging text-gray-400 mr-2"></i>${fishResult.mockWeight} kg</p>
+                    </div>
+                    <div class="md:col-span-1 col-span-2">
+                        <h4 class="text-xs font-semibold text-gray-500 mb-1">Top Predictions:</h4>
+                        <ul class="space-y-1">${topPredictionsHTML}</ul>
+                    </div>
+                </div>
+            </div><div class="edit-form hidden">
+                <div class="flex items-start justify-between mb-2"><div class="flex items-center gap-3"><span class="w-3 h-3 rounded-full" style="background-color: ${FISH_COLORS[index % FISH_COLORS.length]}"></span><h3 class="font-bold text-gray-700">Editing Fish ${index + 1}</h3></div></div>
+                <div class="space-y-3 pl-6"><div><label class="block text-xs font-medium text-gray-600">Species Name</label><input type="text" value="${fishResult.predicted_class}" class="edit-species w-full p-2 text-sm border-gray-300 rounded-md border mt-1"></div><div><label class="block text-xs font-medium text-gray-600">Confidence (%)</label><input type="number" value="${(confidence * 100).toFixed(1)}" min="0" max="100" step="0.1" class="edit-confidence w-full p-2 text-sm border-gray-300 rounded-md border mt-1"></div><div class="flex space-x-2 pt-2"><button class="save-btn text-xs bg-green-500 text-white font-semibold px-4 py-1.5 rounded-md hover:bg-green-600" data-fish-index="${index}">Save</button><button class="cancel-btn text-xs bg-gray-400 text-white font-semibold px-4 py-1.5 rounded-md hover:bg-gray-500" data-fish-index="${index}">Cancel</button></div></div>
+            </div>`;
+    }
+
+    // --- CANVAS LOGIC (Reverted to working version) ---
+    async function drawVisualAnalysis() {
+        const ctx = analysisCanvas.getContext('2d');
+        const mainImage = await loadImage(originalImageURL);
+        const canvasWidth = 800;
+        analysisCanvas.width = canvasWidth;
+        analysisCanvas.height = (mainImage.naturalHeight / mainImage.naturalWidth) * canvasWidth;
+        const scaleX = analysisCanvas.width / mainImage.naturalWidth;
+        const scaleY = analysisCanvas.height / mainImage.naturalHeight;
+        
+        ctx.clearRect(0, 0, analysisCanvas.width, analysisCanvas.height);
+        ctx.drawImage(mainImage, 0, 0, analysisCanvas.width, analysisCanvas.height);
+
+        const maskImagePromises = currentResults.all_fish_results.map(fish => {
+            if (fish.segmentation_data && fish.segmentation_data.mask_base64) {
+                return loadImage('data:image/png;base64,' + fish.segmentation_data.mask_base64);
+            }
+            return Promise.resolve(null);
+        });
+
+        const loadedMasks = await Promise.all(maskImagePromises);
+        const offscreenCanvas = document.createElement('canvas');
+        const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+        currentResults.all_fish_results.forEach((fish, index) => {
+            const bbox = fish.bbox;
+            if (!bbox || bbox.length < 4) return;
+            const color = FISH_COLORS[index % FISH_COLORS.length];
+            
+            const [box_x, box_y, box_w, box_h] = [bbox[0] * scaleX, bbox[1] * scaleY, (bbox[2] - bbox[0]) * scaleX, (bbox[3] - bbox[1]) * scaleY];
+            const PADDING = 20;
+            const padded_x1 = Math.max(0, bbox[0] - PADDING);
+            const padded_y1 = Math.max(0, bbox[1] - PADDING);
+            const padded_x2 = Math.min(mainImage.naturalWidth, bbox[2] + PADDING);
+            const padded_y2 = Math.min(mainImage.naturalHeight, bbox[3] + PADDING);
+            const [mask_x, mask_y, mask_w, mask_h] = [padded_x1 * scaleX, padded_y1 * scaleY, (padded_x2 - padded_x1) * scaleX, (padded_y2 - padded_y1) * scaleY];
+            
+            if (canvasDisplayMode === 'masks' || canvasDisplayMode === 'both') {
+                const maskImage = loadedMasks[index];
+                if (maskImage && maskImage.naturalWidth > 0) {
+                    offscreenCanvas.width = maskImage.naturalWidth;
+                    offscreenCanvas.height = maskImage.naturalHeight;
+                    offscreenCtx.drawImage(maskImage, 0, 0);
+
+                    const imageData = offscreenCtx.getImageData(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+                    const data = imageData.data;
+                    const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const luminance = data[i];
+                        data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = luminance;
+                    }
+                    offscreenCtx.putImageData(imageData, 0, 0);
+                    ctx.save();
+                    ctx.globalAlpha = 0.65;
+                    ctx.drawImage(offscreenCanvas, mask_x, mask_y, mask_w, mask_h);
+                    ctx.restore();
+                }
+            }
+
+            if (canvasDisplayMode === 'boxes' || canvasDisplayMode === 'both') {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(box_x, box_y, box_w, box_h);
+                
+                // Draw size label if available
+                const sizeText = fish.size_estimation ? 
+                    `${fish.size_estimation.length_cm}cm × ${fish.size_estimation.width_cm}cm` : '';
+                const label = `F${index + 1}: ${fish.predicted_class.split('(')[0].trim()}${sizeText ? ` | ${sizeText}` : ''}`;
+                
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillStyle = color;
+                const textWidth = ctx.measureText(label).width;
+                ctx.fillRect(box_x, box_y - 25, textWidth + 12, 25);
+                ctx.fillStyle = 'white';
+                ctx.fillText(label, box_x + 6, box_y - 6);
+            }
+        });
+        
+        // Draw reference object if found
+        if (currentResults.reference_info) {
+            const ref = currentResults.reference_info;
+            ctx.strokeStyle = '#22C55E';  // Green
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 3]);
+            
+            // Draw reference object box
+            if (ref.contour) {
+                const scaledContour = ref.contour.map(point => [point[0] * scaleX, point[1] * scaleY]);
+                ctx.beginPath();
+                ctx.moveTo(scaledContour[0][0], scaledContour[0][1]);
+                scaledContour.forEach(point => ctx.lineTo(point[0], point[1]));
+                ctx.closePath();
+                ctx.stroke();
+                
+                // Add reference label
+                ctx.setLineDash([]);
+                ctx.font = '14px sans-serif';
+                ctx.fillStyle = '#22C55E';
+                const refLabel = `Reference: ${ref.reference_type.replace('_', ' ')}`;
+                ctx.fillText(refLabel, scaledContour[0][0], scaledContour[0][1] - 5);
+            }
+        }
+        
+        detectionInfoText.textContent = `Detected ${currentResults.total_fish} fish. ${
+            currentResults.reference_info ? 
+            `Using ${currentResults.reference_info.reference_type.replace('_', ' ')} for size estimation.` :
+            'No reference object found for size estimation.'
+        }`;
+    }
+
+    function loadImage(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = src;
+        });
+    }
+
+    // --- DYNAMIC CONTENT & SAVING ---
+    
+    function updateFishCard(fishIndex) {
+        const fishData = currentResults.all_fish_results[fishIndex];
+        const card = document.querySelector(`[data-fish-index="${fishIndex}"]`);
+        if (card) { card.innerHTML = createFishCardHTML(fishData, fishIndex); }
+        drawVisualAnalysis();
+    }
+    
+    function startEditFish(fishIndex) {
+        const card = document.querySelector(`[data-fish-index="${fishIndex}"]`);
+        card.querySelector('.classification-display').classList.add('hidden');
+        card.querySelector('.edit-form').classList.remove('hidden');
+    }
+    
+    function cancelEditFish(fishIndex) { updateFishCard(fishIndex); }
+    
+    function saveEditFish(fishIndex) {
+        const card = document.querySelector(`[data-fish-index="${fishIndex}"]`);
+        const newSpecies = card.querySelector('.edit-species').value;
+        const newConfidence = parseFloat(card.querySelector('.edit-confidence').value);
+        if(isNaN(newConfidence) || newConfidence < 0 || newConfidence > 100) return alert("Enter valid confidence (0-100).");
+        
+        const fishData = currentResults.all_fish_results[fishIndex];
+        fishData.predicted_class = newSpecies;
+        fishData.classification_confidence = newConfidence / 100.0;
+        updateFishCard(fishIndex);
+    }
+
+    function selectAlternatePrediction(fishIndex, predIndex) {
+        const fishData = currentResults.all_fish_results[fishIndex];
+        const originalTopPrediction = { class: fishData.predicted_class, confidence: fishData.classification_confidence };
+        const selectedPrediction = fishData.top3_predictions[predIndex];
+        fishData.predicted_class = selectedPrediction.class;
+        fishData.classification_confidence = selectedPrediction.confidence;
+        fishData.top3_predictions.splice(predIndex, 1, originalTopPrediction);
+        updateFishCard(fishIndex);
+    }
+
+    async function confirmAndSaveAllResults() {
+        if (!currentClassificationId || !currentResults) return;
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<div class="loading-spinner !w-6 !h-6 !border-2 mr-3"></div> Saving...';
+        try {
+            const response = await fetch('/update_classification/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    classification_id: currentClassificationId,
+                    all_fish_results: currentResults.all_fish_results
+                })
+            });
+            const result = await response.json();
+            if (result.success) {
+                confirmBtn.innerHTML = '<i class="fas fa-check-circle mr-3"></i> Results Saved!';
+                confirmBtn.classList.replace('bg-blue-600', 'bg-green-600');
+            } else {
+                alert('Error saving results: ' + result.message);
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="fas fa-exclamation-triangle mr-3"></i> Save Failed. Retry?';
+            }
+        } catch(error) {
+            console.error('Error saving update to server:', error);
+            alert('A critical error occurred while saving.');
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = '<i class="fas fa-exclamation-triangle mr-3"></i> Save Failed. Retry?';
+        }
+    }
+</script>
+</body>
+</html>

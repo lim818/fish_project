@@ -1,0 +1,27 @@
+# Core Django
+Django>=4.2.0
+
+# Computer Vision
+opencv-python==4.11.0.86
+Pillow==11.1.0
+
+# YOLO and Object Detection
+ultralytics
+
+# Segmentation
+segmentation-models-pytorch
+
+# Embedding/Similarity Search
+faiss-cpu
+
+# Scientific Computing
+numpy==1.26.4
+pandas==2.2.3
+
+# Utilities
+python-dotenv==1.1.0
+requests==2.32.3
+tqdm==4.67.1
+
+# Production Server
+gunicorn==20.1.0
