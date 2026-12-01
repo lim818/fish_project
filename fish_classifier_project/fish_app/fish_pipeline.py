@@ -9,7 +9,6 @@ import torchvision.transforms as transforms
 import segmentation_models_pytorch as smp
 from ultralytics import YOLO
 import time
-import os
 from django.conf import settings
 import logging
 import io
@@ -32,25 +31,24 @@ class FishPipeline:
         
         # --- REMOVED: fish_classes is no longer needed as the new model has its own class list ---
         
-        self.models_dir = getattr(settings, 'BASE_DIR', '.')
         self.load_models()
 
     def load_models(self):
         """Load all AI models, including the new EmbeddingClassifier"""
         try:
-            models_dir = os.path.join(self.models_dir, 'models')
+            model_files = settings.AI_MODEL_FILES
             
             # --- Detection Model (Unchanged) ---
-            detection_path = os.path.join(models_dir, 'best(detection).pt')
-            if os.path.exists(detection_path):
-                self.detection_model = YOLO(detection_path)
+            detection_path = model_files['detector']
+            if detection_path.is_file():
+                self.detection_model = YOLO(str(detection_path))
                 logger.info("YOLOv11 detection model loaded successfully")
             else:
                 logger.error(f"Detection model not found at {detection_path}")
 
             # --- Segmentation Model (Unchanged) ---
-            segmentation_path = os.path.join(models_dir, 'best_model(segmentationDONEFINAL).pth')
-            if os.path.exists(segmentation_path):
+            segmentation_path = model_files['segmenter']
+            if segmentation_path.is_file():
                 self.segmentation_model = smp.FPN(
                     encoder_name="resnet101",
                     encoder_weights=None,
@@ -73,10 +71,10 @@ class FishPipeline:
 
             # --- NEW: Load the Embedding Classifier ---
             try:
-                embedding_model_path = os.path.join(models_dir, 'stable_embedding_model.pth')
-                embedding_dataset_path = os.path.join(models_dir, 'fish_dataset_embeddings.pt')
+                embedding_model_path = model_files['classifier']
+                embedding_dataset_path = model_files['reference_embeddings']
 
-                if os.path.exists(embedding_model_path) and os.path.exists(embedding_dataset_path):
+                if embedding_model_path.is_file() and embedding_dataset_path.is_file():
                     config = {
                         'log_level': 'INFO',
                         'dataset': {'path': embedding_dataset_path},

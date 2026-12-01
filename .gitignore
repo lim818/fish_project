@@ -36,3 +36,11 @@ models/
 *.pt
 *.pth
 *.ts
+
+# Local environments and tool caches
+.venv/
+.env.*
+!.env.example
+.pytest_cache/
+.ipynb_checkpoints/
+logs/

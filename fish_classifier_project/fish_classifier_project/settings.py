@@ -2,16 +2,27 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-your-secret-key-here-change-this-in-production'
+load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DJANGO_DEBUG', 'true').strip().lower() in {'1', 'true', 'yes', 'on'}
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set DJANGO_SECRET_KEY when DJANGO_DEBUG is disabled.')
+    SECRET_KEY = get_random_secret_key()
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if host.strip()
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -104,9 +115,6 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [
-    BASE_DIR / 'static',
-]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Media files (uploaded images)
@@ -175,9 +183,12 @@ os.makedirs(BASE_DIR / 'logs', exist_ok=True)
 
 # AI Model Settings
 AI_MODELS_DIR = BASE_DIR / 'models'
-YOLO_MODEL_PATH = AI_MODELS_DIR / 'best(detection).pt'
-SEGMENTATION_MODEL_PATH = AI_MODELS_DIR / 'best_model(segmentationDONEFINAL).pth'
-CLASSIFICATION_MODEL_PATH = AI_MODELS_DIR / 'fish_classifier_resnet50.pth'
+AI_MODEL_FILES = {
+    'detector': AI_MODELS_DIR / 'best(detection).pt',
+    'segmenter': AI_MODELS_DIR / 'best_model(segmentationDONEFINAL).pth',
+    'classifier': AI_MODELS_DIR / 'stable_embedding_model.pth',
+    'reference_embeddings': AI_MODELS_DIR / 'fish_dataset_embeddings.pt',
+}
 
 # Create models directory if it doesn't exist
 os.makedirs(AI_MODELS_DIR, exist_ok=True)

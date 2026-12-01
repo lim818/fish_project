@@ -1,5 +1,4 @@
-# Use Python 3.10 slim image
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 # Install system dependencies for OpenCV and other libraries
 RUN apt-get update && apt-get install -y \
@@ -14,13 +13,13 @@ RUN apt-get update && apt-get install -y \
 # Set working directory
 WORKDIR /app
 
-# Copy project files first
-COPY fish_classifier_project/ /app/
+COPY fish_classifier_project/requirements-docker.txt /app/
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+       torch==2.6.0+cpu torchvision==0.21.0+cpu \
+    && python -m pip install --no-cache-dir -r requirements-docker.txt
 
-# Install Python dependencies
-# Note: We're using CPU versions to reduce image size
-# NEW:
-RUN pip install --no-cache-dir -r requirements-docker.txt
+COPY fish_classifier_project/ /app/
 
 # Create necessary directories
 RUN mkdir -p logs media/uploads/fish_images

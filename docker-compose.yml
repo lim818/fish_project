@@ -1,9 +1,6 @@
-version: '3.8'
-
 services:
   web:
     build: .
-    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       # Mount your models folder (read-only)
       - ./fish_classifier_project/models:/app/models:ro
@@ -12,10 +9,14 @@ services:
       # Persist logs
       - ./fish_classifier_project/logs:/app/logs
       # Mount database (so data persists)
-      - ./fish_classifier_project/db.sqlite3:/app/db.sqlite3
+      - type: bind
+        source: ./fish_classifier_project/db.sqlite3
+        target: /app/db.sqlite3
+        bind:
+          create_host_path: false
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - DEBUG=True
-      - PYTHONUNBUFFERED=1
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
     restart: unless-stopped
